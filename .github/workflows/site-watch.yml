@@ -28,7 +28,7 @@ jobs:
       - run: node site-watch/check.mjs site-watch/sites.txt report.md
       - name: Open, update or close the issue
         run: |
-          issue=$(gh issue list --state open --author "app/github-actions" --json number,title \
+          issue=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f creator='github-actions[bot]' \
             --jq 'map(select(.title == env.ISSUE_TITLE)) | .[0].number // empty')
           if [ -s report.md ] && [ -n "$issue" ]; then
             gh issue edit "$issue" --body-file report.md
