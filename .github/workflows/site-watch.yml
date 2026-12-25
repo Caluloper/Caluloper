@@ -1,0 +1,39 @@
+name: Site watch
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-watch
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE_TITLE: "Site watch: hay algo caído"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node site-watch/check.mjs site-watch/sites.txt report.md
+      - name: Open, update or close the issue
+        run: |
+          issue=$(gh issue list --state open --author "app/github-actions" --json number,title \
+            --jq 'map(select(.title == env.ISSUE_TITLE)) | .[0].number // empty')
+          if [ -s report.md ] && [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file report.md
+          elif [ -s report.md ]; then
+            gh issue create --title "$ISSUE_TITLE" --body-file report.md --assignee "$GITHUB_REPOSITORY_OWNER"
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Todo volvió a responder bien."
+          fi
